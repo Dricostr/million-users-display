@@ -27,36 +27,7 @@ const App: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [loadedRanges, setLoadedRanges] = useState<Set<number>>(new Set());
-  const listRef = useRef<List>(null);
-
-  // Load letter positions for alphabet navigation
-  useEffect(() => {
-    fetch(`${API_BASE_URL}/api/letter-positions`)
-      .then(res => res.json())
-      .then(data => setLetterPositions(data))
-      .catch(err => console.error('Error loading letter positions:', err));
-  }, []);
-
-  // Load total count
-  useEffect(() => {
-    fetch(`${API_BASE_URL}/api/count`)
-      .then(res => res.json())
-      .then(data => {
-        setTotalCount(data.count);
-      })
-      .catch(err => {
-        console.error('Error loading count:', err);
-        setError('Failed to load username count');
-      })
-      .finally(() => setLoading(false));
-  }, []);
-
-  // Preload first page when component mounts
-  useEffect(() => {
-    if (totalCount > 0) {
-      loadUsernames(0, PAGE_SIZE);
-    }
-  }, [totalCount, loadUsernames]);
+  const listRef = useRef<List | null>(null);
 
   // Load usernames for a specific range
   const loadUsernames = useCallback(async (startIndex: number, endIndex: number): Promise<void> => {
@@ -102,13 +73,46 @@ const App: React.FC = () => {
       // Mark pages as loaded
       results.forEach((_, idx) => {
         const page = startPage + idx;
-        setLoadedRanges(prev => new Set([...prev, page]));
+        setLoadedRanges(prev => {
+          const newSet = new Set(prev);
+          newSet.add(page);
+          return newSet;
+        });
       });
     } catch (err) {
       console.error('Error loading usernames:', err);
       setError('Failed to load usernames');
     }
   }, [loadedRanges]);
+
+  // Load letter positions for alphabet navigation
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/api/letter-positions`)
+      .then(res => res.json())
+      .then(data => setLetterPositions(data))
+      .catch(err => console.error('Error loading letter positions:', err));
+  }, []);
+
+  // Load total count
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/api/count`)
+      .then(res => res.json())
+      .then(data => {
+        setTotalCount(data.count);
+      })
+      .catch(err => {
+        console.error('Error loading count:', err);
+        setError('Failed to load username count');
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  // Preload first page when component mounts
+  useEffect(() => {
+    if (totalCount > 0) {
+      loadUsernames(0, PAGE_SIZE);
+    }
+  }, [totalCount, loadUsernames]);
 
   // Check if an item is loaded
   const isItemLoaded = useCallback((index: number): boolean => {
@@ -206,15 +210,11 @@ const App: React.FC = () => {
             itemCount={totalCount}
             loadMoreItems={loadMoreItems}
           >
-            {({ onItemsRendered, ref }) => (
+            {({ onItemsRendered, ref }: { onItemsRendered: (props: { overscanStartIndex: number; overscanStopIndex: number; visibleStartIndex: number; visibleStopIndex: number }) => void; ref: (ref: List | null) => void }) => (
               <List
                 ref={(list) => {
                   listRef.current = list;
-                  if (typeof ref === 'function') {
-                    ref(list);
-                  } else if (ref) {
-                    (ref as React.MutableRefObject<List | null>).current = list;
-                  }
+                  ref(list);
                 }}
                 height={CONTAINER_HEIGHT}
                 itemCount={totalCount}
